@@ -319,6 +319,78 @@
       titleEl.addEventListener('input', onLocalEdit);
       contentEl.addEventListener('input', onLocalEdit);
 
+      function getCaretOffsets(root) {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !root) return null;
+        const range = sel.getRangeAt(0);
+        if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+        const preStart = range.cloneRange();
+        preStart.selectNodeContents(root);
+        preStart.setEnd(range.startContainer, range.startOffset);
+        const start = preStart.toString().length;
+        const preEnd = range.cloneRange();
+        preEnd.selectNodeContents(root);
+        preEnd.setEnd(range.endContainer, range.endOffset);
+        return { start, end: preEnd.toString().length };
+      }
+
+      function restoreCaretOffsets(root, offsets) {
+        if (!offsets || !root) return;
+        const sel = window.getSelection();
+        if (!sel) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node, pos = 0, startNode = null, startOffset = 0, endNode = null, endOffset = 0;
+        while ((node = walker.nextNode())) {
+          const len = node.nodeValue ? node.nodeValue.length : 0;
+          if (!startNode && pos + len >= offsets.start) {
+            startNode = node;
+            startOffset = Math.max(0, offsets.start - pos);
+          }
+          if (!endNode && pos + len >= offsets.end) {
+            endNode = node;
+            endOffset = Math.max(0, offsets.end - pos);
+            break;
+          }
+          pos += len;
+        }
+        const range = document.createRange();
+        if (startNode) {
+          range.setStart(startNode, startOffset);
+          range.setEnd(endNode || startNode, endNode ? endOffset : startOffset);
+        } else {
+          range.selectNodeContents(root);
+          range.collapse(false);
+        }
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+
+      function applyRemotePatch(nextTitle, nextContent) {
+        applyingRemote = true;
+        try {
+          if (typeof nextTitle === 'string' && titleEl.value !== nextTitle) {
+            const focused = document.activeElement === titleEl;
+            const s = titleEl.selectionStart, e = titleEl.selectionEnd;
+            titleEl.value = nextTitle;
+            if (focused && s != null && e != null) {
+              const len = titleEl.value.length;
+              titleEl.setSelectionRange(Math.min(s, len), Math.min(e, len));
+            }
+          }
+          if (typeof nextContent === 'string') {
+            const hydrated = hydrateShareAttachments(nextContent);
+            if (contentEl.innerHTML !== hydrated) {
+              const focused = document.activeElement === contentEl || contentEl.contains(document.activeElement);
+              const caret = focused ? getCaretOffsets(contentEl) : null;
+              contentEl.innerHTML = hydrated;
+              if (focused && caret) restoreCaretOffsets(contentEl, caret);
+            }
+          }
+        } finally {
+          applyingRemote = false;
+        }
+      }
+
       function sendRealtimeBroadcast(payload) {
         if (!ws || ws.readyState !== 1 || !share) return;
         ws.send(JSON.stringify({
@@ -376,15 +448,10 @@
             Object.keys(msg.payload?.joins || {}).forEach((k) => presences.add(k));
             Object.keys(msg.payload?.leaves || {}).forEach((k) => presences.delete(k));
             presenceEl.textContent = String(Math.max(1, presences.size));
-          } else if (msg.event === 'broadcast' && msg.payload?.payload?.type === 'note_patch') {
-            const patch = msg.payload.payload;
-            if (patch.clientId === clientId) return;
-            applyingRemote = true;
-            if (typeof patch.title === 'string' && titleEl.value !== patch.title) titleEl.value = patch.title;
-            if (typeof patch.content === 'string' && contentEl.innerHTML !== patch.content) {
-              contentEl.innerHTML = hydrateShareAttachments(patch.content);
-            }
-            applyingRemote = false;
+          } else if (msg.event === 'broadcast' && (msg.payload?.event === 'note_patch' || msg.payload?.payload?.type === 'note_patch')) {
+            const patch = msg.payload?.payload || msg.payload;
+            if (!patch || patch.clientId === clientId) return;
+            applyRemotePatch(patch.title, patch.content);
             syncStatusEl.textContent = 'Actualizado en vivo';
           } else if (msg.event === 'postgres_changes') {
             const rec = msg.payload?.data?.record;
@@ -399,6 +466,10 @@
             titleEl.readOnly = !canEdit;
             contentEl.contentEditable = canEdit ? 'true' : 'false';
             toolbarEl.hidden = !canEdit;
+            if (rec.last_editor_id !== clientId) {
+              applyRemotePatch(rec.title, rec.content);
+              syncStatusEl.textContent = 'Actualizado en vivo';
+            }
           }
         });
 
