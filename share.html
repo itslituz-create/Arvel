@@ -588,3 +588,13 @@
   </script>
 </body>
 </html>
+
+<a id="open-in-arvel" style="display:none" href="#">Abrir en Arvel</a>
+<script>
+  const token = new URLSearchParams(location.search).get('token');
+  const openBtn = document.getElementById('open-in-arvel');
+  if (token && /Android/i.test(navigator.userAgent)) {
+    openBtn.href = `arvel://share?token=${encodeURIComponent(token)}`;
+    openBtn.style.display = 'inline-flex';
+  }
+</script>
