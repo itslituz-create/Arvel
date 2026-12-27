@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa de conocimiento · NewTab</title>
+  <link rel="stylesheet" href="graph.css">
+</head>
+<body>
+  <main class="graph-app" aria-label="Mapa de conocimiento">
+    <canvas id="graph-canvas" class="graph-canvas"></canvas>
+
+    <header class="graph-topbar">
+      <div class="graph-brand">
+        <a id="graph-back" class="graph-button" href="notes.html" title="Volver a Notas">← Notas</a>
+        <div class="graph-title-wrap">
+          <span class="graph-eyebrow">KNOWLEDGE GRAPH</span>
+          <h1>Mapa de conocimiento</h1>
+        </div>
+        <span id="graph-stats" class="graph-stats" aria-live="polite">0 nodos · 0 conexiones</span>
+      </div>
+
+      <div class="graph-controls">
+        <div class="graph-search-wrap">
+          <svg class="graph-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="graph-search" type="search" placeholder="Buscar nodo o #etiqueta…" autocomplete="off" aria-label="Buscar nodo o etiqueta">
+          <div id="graph-search-results" class="graph-search-results" role="listbox" hidden></div>
+        </div>
+        <div id="graph-filters" class="graph-filters" role="group" aria-label="Filtrar tipos de nodo">
+          <button type="button" class="graph-filter is-active" data-type="note" aria-pressed="true"><i class="dot dot-note"></i>Notas</button>
+          <button type="button" class="graph-filter is-active" data-type="folder" aria-pressed="true"><i class="dot dot-folder"></i>Carpetas</button>
+          <button type="button" class="graph-filter is-active" data-type="workspace" aria-pressed="true"><i class="dot dot-workspace"></i>Workspaces</button>
+          <button type="button" class="graph-filter is-active" data-type="book" aria-pressed="true"><i class="dot dot-book"></i>Cuadernos</button>
+          <button type="button" class="graph-filter is-active" data-type="tag" aria-pressed="true"><i class="dot dot-tag"></i>Etiquetas</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="graph-legend" aria-label="Leyenda de conexiones">
+      <span><i class="line-sample line-structural"></i>Estructural</span>
+      <span><i class="line-sample line-thematic"></i>Temática (etiquetas)</span>
+    </div>
+
+    <aside id="graph-inspector" class="graph-inspector" hidden aria-live="polite">
+      <div class="graph-inspector-head">
+        <div>
+          <span id="graph-inspector-type" class="graph-inspector-type"></span>
+          <h2 id="graph-inspector-title"></h2>
+        </div>
+        <button id="graph-inspector-close" class="graph-icon-btn" type="button" aria-label="Cerrar detalle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p id="graph-inspector-meta" class="graph-inspector-meta"></p>
+      <div id="graph-inspector-relations" class="graph-inspector-relations"></div>
+      <div class="graph-inspector-actions">
+        <button id="graph-inspector-open" class="graph-button graph-button-primary" type="button">Abrir en NewTab</button>
+      </div>
+    </aside>
+
+    <div class="graph-zoom-controls" aria-label="Controles de vista">
+      <button id="graph-zoom-in" class="graph-icon-btn" type="button" title="Acercar" aria-label="Acercar">＋</button>
+      <button id="graph-zoom-out" class="graph-icon-btn" type="button" title="Alejar" aria-label="Alejar">－</button>
+      <button id="graph-fit" class="graph-button" type="button" title="Centrar vista">Centrar</button>
+      <button id="graph-reheat" class="graph-button" type="button" title="Reorganizar grafo">Reorganizar</button>
+    </div>
+
+    <div id="graph-empty" class="graph-empty" hidden>
+      <h2>Tu mapa aún está vacío</h2>
+      <p>Crea notas, carpetas, workspaces, cuadernos o etiquetas para ver sus conexiones automáticamente.</p>
+      <a class="graph-button graph-button-primary" href="notes.html">Ir a Notas</a>
+    </div>
+
+    <div id="graph-tooltip" class="graph-tooltip" hidden></div>
+  </main>
+  <script src="supabase-sync.js"></script>
+  <script src="graph.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+  "name": "NewTab",
+  "description": "Base Level Extension",
+  "version": "1.0",
+  "author": "Pablo Perez",
+  "manifest_version": 3,
+  "permissions": ["storage", "identity", "alarms", "offscreen", "bookmarks", "favicon", "tabs", "activeTab", "scripting", "declarativeNetRequest"],
+  "optional_permissions": ["history"],
+  "oauth2": {
+    "client_id": "4499649295-aucf0lcfsmq853m2vsdjbvd0veugg4f8.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/calendar.events"]
+  },
+  "host_permissions": [
+    "https://accounts.spotify.com/*",
+    "https://api.spotify.com/*",
+    "https://www.googleapis.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*",
+    "https://canvas.iteso.mx/*",
+    "https://api.microlink.io/*",
+    "https://api.crossref.org/*",
+    "https://lrclib.net/*",
+    "https://geocoding-api.open-meteo.com/*",
+    "https://api.open-meteo.com/*",
+    "https://*.supabase.co/*",
+    "https://*.supabase.in/*",
+    "*://*.x.com/*",
+    "*://*.twitter.com/*",
+    "*://*.instagram.com/*",
+    "*://*.youtube.com/*",
+    "*://*.youtu.be/*",
+    "*://*.netflix.com/*"
+  ],
+  "chrome_url_overrides":{
+    "newtab": "hello.html"
+  },
+
+  "action": {
+    "default_title": "Abrir widgets"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "hello.html",
+        "overlay-mode.js",
+        "hello.css",
+        "hello.js",
+        "hello.jpg",
+        "confi.png",
+        "youtube.png",
+        "x.png",
+        "github.png",
+        "netflix.png"
+      ],
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": true
+    },
+    {
+      "resources": ["focus-blocked.html"],
+      "matches": ["http://*/*", "https://*/*"],
+      "use_dynamic_url": false
+    }
+  ],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+  
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; img-src 'self' data: https://i.scdn.co https://*.scdn.co https://spotifycdn.com https://*.spotifycdn.com https://images.unsplash.com; media-src 'self' data:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com https://www.googleapis.com https://generativelanguage.googleapis.com https://api.groq.com https://canvas.iteso.mx https://api.microlink.io https://api.crossref.org https://lrclib.net https://geocoding-api.open-meteo.com https://api.open-meteo.com https://*.supabase.co https://*.supabase.in wss://*.supabase.co; frame-src 'self';"
+  }
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142021">
+  <title>Inbox · NewTab</title>
+  <link rel="stylesheet" href="floating-nav.css">
+  <link rel="stylesheet" href="search-everything.css">
+  <link rel="stylesheet" href="inbox.css">
+</head>
+<body>
+  <nav class="floating-pill-nav" aria-label="Navegación principal"><a href="notes.html">Notas</a><a href="dashboard.html">Dashboard</a><a href="hello.html">Inicio</a><a href="workspaces.html">Workspace</a><a href="study.html">Cuadernos</a></nav>
+  <main class="inbox-page">
+    <header class="inbox-heading"><div><p class="inbox-eyebrow">TU ESPACIO PERSONAL</p><h1>Inbox</h1></div><span id="inbox-unread-count" class="inbox-unread-total">0 sin leer</span></header>
+    <div id="inbox-content" class="inbox-content" aria-live="polite"></div>
+  </main>
+  <script src="supabase-sync.js"></script>
+  <script src="command-inbox.js"></script>
+  <script src="search-everything.js"></script>
+</body>
+</html>

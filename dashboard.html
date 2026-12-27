@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142021">
+  <title>Dashboard · NewTab</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <link rel="stylesheet" href="custom-selects.css">
+  <link rel="stylesheet" href="floating-nav.css">
+  <link rel="stylesheet" href="search-everything.css">
+</head>
+<body>
+  <nav class="floating-pill-nav" aria-label="Navegación principal"><a href="notes.html">Notas</a><a href="dashboard.html" aria-current="page">Dashboard</a><a href="hello.html">Inicio</a><a href="workspaces.html">Workspace</a><a href="study.html">Cuadernos</a></nav>
+  <main class="dashboard-page">
+    <header class="dashboard-heading"><div><p class="dash-eyebrow">TU ESPACIO PERSONAL</p><h1 id="dashboard-greeting">Hola</h1><p id="dashboard-date"></p></div></header>
+    <nav class="dashboard-quick-actions" aria-label="Acciones rápidas">
+      <button data-create="note"><span>＋</span>Nueva nota</button><button data-create="workspace"><span>＋</span>Nuevo workspace</button><button data-create="book"><span>＋</span>Nuevo cuaderno</button><button data-create="task"><span>＋</span>Nueva tarea</button>
+    </nav>
+    <div class="dashboard-grid">
+      <section class="dashboard-card dashboard-upcoming" aria-labelledby="upcoming-title">
+        <div class="dashboard-card-heading"><div><p class="dash-eyebrow">ORGANIZA TU SEMANA</p><h2 id="upcoming-title">Próximos pendientes</h2></div><span id="upcoming-count" class="dash-count">0</span></div>
+        <div id="upcoming-list" class="upcoming-list"></div>
+      </section>
+      <section class="dashboard-card dashboard-pages" aria-labelledby="pages-title">
+        <div class="dashboard-card-heading"><div><p class="dash-eyebrow">TUS ENLACES</p><h2 id="pages-title">Páginas</h2></div><button id="save-current-tabs" class="dash-button dash-button-secondary" type="button">Guardar pestañas</button></div>
+        <div class="page-tabs" role="tablist" aria-label="Vistas de páginas">
+          <button type="button" data-page-view="recent" aria-selected="true">Recientes</button><button type="button" data-page-view="later" aria-selected="false">Leer después</button><button type="button" data-page-view="folders" aria-selected="false">Carpetas</button>
+        </div>
+        <div class="page-toolbar"><select id="page-folder-select" aria-label="Carpeta de destino"></select><button id="create-page-folder" class="dash-button dash-button-secondary" type="button">Nueva carpeta</button></div>
+        <p id="page-status" class="dash-status" aria-live="polite"></p>
+        <div id="pages-content" class="pages-content"></div>
+      </section>
+    </div>
+    <section class="dashboard-card dashboard-stats" aria-labelledby="stats-title">
+      <div class="dashboard-card-heading"><div><p class="dash-eyebrow">TU ACTIVIDAD</p><h2 id="stats-title">Estadísticas</h2></div><div class="stats-period" role="group" aria-label="Período de estadísticas"><button type="button" data-period="week" class="is-active">Semana</button><button type="button" data-period="month">Mes</button></div></div>
+      <div class="stats-metrics"><article><span>Tiempo estudiado</span><strong id="stat-study">0 min</strong></article><article><span>Tareas completadas</span><strong id="stat-completed">0</strong></article><article><span>Tareas pendientes</span><strong id="stat-pending">0</strong></article></div>
+      <div class="stats-charts">
+        <div class="stats-chart-wrap"><h3>Tiempo estudiado</h3><div id="stats-chart" class="stats-chart" role="img" aria-label="Evolución del tiempo estudiado"></div><div id="stats-chart-labels" class="stats-chart-labels"></div></div>
+        <div class="stats-chart-wrap"><h3>Tareas completadas</h3><div id="stats-tasks-chart" class="stats-chart stats-chart-tasks" role="img" aria-label="Evolución de tareas completadas"></div><div id="stats-tasks-chart-labels" class="stats-chart-labels"></div></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="page-folder-dialog" class="dashboard-dialog"><form id="page-folder-form" novalidate><h2 id="page-folder-title">Nueva carpeta de páginas</h2><label>Nombre<input id="page-folder-name" maxlength="60" required placeholder="Ej. Investigación"></label><div><span class="page-tag-options-title">Etiquetas</span><div id="page-folder-note-tag-options" class="page-note-tag-options"></div><button id="page-folder-create-tag-toggle" type="button" class="page-tag-add-button">＋ Crear etiqueta</button><div id="page-folder-create-tag-form" class="page-tag-create-form" hidden><input id="page-folder-new-tag" maxlength="40" placeholder="Nombre de la etiqueta" aria-label="Nombre de la etiqueta"><button id="page-folder-create-tag" type="button" class="dash-button">Crear</button></div></div><p id="page-folder-error" class="dash-status" aria-live="polite"></p><div class="dialog-actions"><button id="page-folder-cancel" type="button" class="dash-button dash-button-secondary">Cancelar</button><button id="page-folder-save" type="submit" class="dash-button">Crear carpeta</button></div></form></dialog>
+  <dialog id="page-tags-dialog" class="dashboard-dialog" aria-labelledby="page-tags-title"><form id="page-tags-form"><h2 id="page-tags-title">Etiquetas</h2><p class="page-tags-help">Elige etiquetas existentes o agrega otras separadas por comas. Están disponibles en toda la extensión.</p><div id="page-tags-options" class="page-note-tag-options"></div><label>Agregar etiquetas<input id="page-tags-custom" placeholder="Separadas por comas"></label><div class="dialog-actions"><button id="page-tags-cancel" type="button" class="dash-button dash-button-secondary">Cancelar</button><button type="submit" class="dash-button">Guardar</button></div></form></dialog>
+  <dialog id="page-folder-connections-dialog" class="dashboard-dialog page-connections-dialog" aria-labelledby="page-folder-connections-title"><form id="page-folder-connections-form"><h2 id="page-folder-connections-title">Conexiones</h2><p class="page-tags-help">Selecciona los elementos relacionados con esta carpeta.</p><div id="page-folder-connection-options" class="page-connection-options"></div><p id="page-folder-connections-status" class="dash-status" aria-live="polite"></p><div class="dialog-actions"><button id="page-folder-connections-cancel" type="button" class="dash-button dash-button-secondary">Cancelar</button><button type="submit" class="dash-button">Guardar conexiones</button></div></form></dialog>
+  <dialog id="page-tabs-dialog" class="dashboard-dialog"><form id="page-tabs-form"><h2>Guardar pestañas abiertas</h2><label>Carpeta de destino<select id="page-tabs-folder"></select></label><button id="page-tabs-create-folder" type="button" class="dash-button dash-button-secondary">＋ Crear carpeta</button><p id="page-tabs-status" class="dash-status" aria-live="polite"></p><div class="dialog-actions"><button id="page-tabs-cancel" type="button" class="dash-button dash-button-secondary">Cancelar</button><button class="dash-button" type="submit">Guardar páginas</button></div></form></dialog>
+  <dialog id="dashboard-task-dialog" class="dashboard-dialog dashboard-task-dialog" aria-labelledby="dashboard-task-title">
+    <header class="dashboard-task-heading"><div><p class="dash-eyebrow">DETALLES DE LA TAREA</p><h2 id="dashboard-task-title"></h2></div><button id="dashboard-task-close" type="button" aria-label="Cerrar detalle">×</button></header>
+    <div id="dashboard-task-content" class="dashboard-task-content"></div>
+    <div class="dashboard-task-actions"><button id="dashboard-task-delete" type="button" class="dash-button dash-button-secondary dashboard-task-delete">Eliminar</button><button id="dashboard-task-edit" type="button" class="dash-button dash-button-secondary">Editar tarea</button><button id="dashboard-task-complete" type="button" class="dash-button">Completar</button></div>
+  </dialog>
+  <dialog id="dashboard-task-editor-dialog" class="dashboard-dialog dashboard-task-dialog" aria-labelledby="dashboard-task-editor-title">
+    <form id="dashboard-task-form" novalidate>
+      <header class="dashboard-task-heading"><div><p class="dash-eyebrow">TAREAS</p><h2 id="dashboard-task-editor-title">Nueva tarea</h2></div><button id="dashboard-task-editor-close" type="button" aria-label="Cerrar">×</button></header>
+      <label>Título<input id="dashboard-task-editor-name" maxlength="180" required placeholder="¿Qué tienes que hacer?"></label>
+      <div class="dashboard-task-date-row"><label>Fecha (DD/MM)<input id="dashboard-task-editor-date" inputmode="numeric" autocomplete="off" placeholder="DD/MM" pattern="\d{1,2}/\d{1,2}" required></label><label>Hora<input id="dashboard-task-editor-time" type="time"></label></div>
+      <label>Descripción<textarea id="dashboard-task-editor-description" rows="3" placeholder="Descripción opcional"></textarea></label>
+      <label>Repetición<select id="dashboard-task-editor-repeat"><option value="none">No se repite</option><option value="daily">Diariamente</option><option value="weekly">Semanalmente</option><option value="monthly">Mensualmente</option><option value="yearly">Anualmente</option></select></label>
+      <div><span class="page-tag-options-title">Etiquetas</span><div id="dashboard-task-editor-tags" class="page-note-tag-options"></div><label class="dashboard-task-custom-tags">Agregar etiquetas<input id="dashboard-task-editor-custom-tags" placeholder="Separadas por comas"></label></div>
+      <p id="dashboard-task-editor-error" class="dash-status" aria-live="polite"></p>
+      <div class="dialog-actions"><button id="dashboard-task-editor-cancel" type="button" class="dash-button dash-button-secondary">Cancelar</button><button type="submit" class="dash-button">Guardar tarea</button></div>
+    </form>
+  </dialog>
+  <script src="supabase-sync.js"></script>
+  <script src="custom-selects.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="command-inbox.js"></script>
+  <script src="search-everything.js"></script>
+</body>
+</html>

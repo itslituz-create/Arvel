@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142021">
+  <title>Examen · NewTab</title>
+  <link rel="stylesheet" href="exam.css">
+</head>
+<body>
+  <main class="exam-shell">
+    <header class="exam-heading">
+      <p class="exam-eyebrow">MODO EXAMEN</p>
+      <h1 id="exam-book-title">Examen</h1>
+      <p id="exam-subtitle" class="exam-subtitle">Una versión se elegirá al azar.</p>
+    </header>
+    <section id="exam-content" class="exam-card" aria-live="polite"></section>
+  </main>
+  <footer class="exam-footer"><button id="exam-exit" type="button">Salir del examen y volver a Cuadernos</button></footer>
+  <script src="supabase-sync.js"></script>
+  <script src="exam.js"></script>
+</body>
+</html>

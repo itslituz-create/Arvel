@@ -1,0 +1,34 @@
+:root { color-scheme:dark; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#f4f7f7; background:#142021; }
+* { box-sizing:border-box; }
+html, body { min-height:100%; margin:0; }
+body { min-height:100vh; background:radial-gradient(ellipse at 50% -20%,rgba(35,91,77,.25),transparent 55%),#142021; }
+button { font:inherit; }
+.exam-shell { width:min(940px,calc(100% - 36px)); margin:0 auto; padding:clamp(28px,7vh,80px) 0 110px; }
+.exam-heading { margin-bottom:22px; }
+.exam-eyebrow { margin:0 0 8px; color:#8be5a6; font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+.exam-heading h1 { margin:0; font-size:clamp(28px,4vw,42px); }
+.exam-subtitle { margin:9px 0 0; color:#aab7b8; }
+.exam-card { min-height:330px; padding:clamp(20px,4vw,38px); border:1px solid rgba(255,255,255,.13); border-radius:22px; background:linear-gradient(145deg,rgba(34,49,50,.96),rgba(20,32,33,.98)); box-shadow:0 20px 55px rgba(0,0,0,.2); }
+.exam-progress { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 22px; color:#9baaaa; font-size:13px; }
+.exam-progress-track { height:6px; margin:0 0 28px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.1); }
+.exam-progress-track span { display:block; height:100%; border-radius:inherit; background:#1ed760; transition:width .2s ease; }
+.exam-question { margin:0 0 20px; font-size:clamp(19px,2.7vw,26px); line-height:1.45; }
+.exam-options { display:grid; gap:9px; }
+.exam-option { display:flex; align-items:flex-start; gap:11px; padding:14px; border:1px solid rgba(255,255,255,.1); border-radius:12px; color:#dce4e4; background:rgba(255,255,255,.035); cursor:pointer; }
+.exam-option:hover, .exam-option:has(input:checked) { border-color:rgba(30,215,96,.45); background:rgba(30,215,96,.08); }
+.exam-option input { margin:4px 0 0; accent-color:#1ed760; }
+.exam-next { display:flex; justify-content:flex-end; margin-top:20px; }
+.exam-next button, .exam-start, .exam-retake { min-height:42px; padding:0 18px; border:1px solid transparent; border-radius:11px; color:#082112; background:#1ed760; font-weight:750; cursor:pointer; transition:background-color .16s ease, transform .16s ease; }
+.exam-next button:hover, .exam-start:hover, .exam-retake:hover { background:#3ee67c; transform:translateY(-1px); }
+.exam-note { color:#aab7b8; line-height:1.6; }
+.exam-result-score { display:block; margin:10px 0; color:#9ae3b0; font-size:42px; }
+.exam-result-list { display:grid; gap:9px; margin-top:22px; }
+.exam-result-item { padding:13px; border:1px solid rgba(255,255,255,.09); border-radius:12px; background:rgba(255,255,255,.035); }
+.exam-result-item strong { display:block; margin-bottom:5px; }
+.exam-result-item p { margin:0; color:#b8c4c4; line-height:1.5; }
+.exam-footer { position:fixed; right:0; bottom:0; left:0; display:flex; justify-content:center; padding:14px 20px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid rgba(255,255,255,.1); background:rgba(15,26,27,.94); backdrop-filter:blur(14px); }
+.exam-footer button { min-height:40px; padding:0 18px; border:1px solid rgba(255,255,255,.13); border-radius:11px; color:#eef4f2; background:rgba(255,255,255,.08); font-weight:650; cursor:pointer; transition:background-color .16s ease, border-color .16s ease; }
+.exam-footer button:hover { border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.15); }
+.exam-next button:focus-visible, .exam-start:focus-visible, .exam-retake:focus-visible, .exam-footer button:focus-visible, .exam-option input:focus-visible { outline:2px solid rgba(30,215,96,.72); outline-offset:2px; }
+.exam-error { color:#ffd2ca; }
+@media (max-width:560px) { .exam-shell { width:calc(100% - 24px); padding-top:28px; } .exam-card { min-height:0; padding:18px; } .exam-option { padding:11px; } }

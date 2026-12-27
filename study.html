@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142021">
+  <title>Cuadernos · NewTab</title>
+  <link rel="stylesheet" href="study.css">
+  <link rel="stylesheet" href="floating-nav.css">
+  <link rel="stylesheet" href="search-everything.css">
+</head>
+<body>
+  <nav class="floating-pill-nav" aria-label="Navegación principal"><a href="notes.html">Notas</a><a href="dashboard.html">Dashboard</a><a href="hello.html">Inicio</a><a href="workspaces.html">Workspace</a><a href="study.html" aria-current="page">Cuadernos</a></nav>
+  <main class="study-app">
+    <header class="study-page-heading">
+      <div><p class="study-eyebrow">TU ESPACIO PERSONAL</p><h1>Cuadernos</h1></div>
+      <div class="study-heading-actions"><button id="study-gemini-settings-toggle" class="study-button study-secondary" type="button">Configurar IA</button><button id="study-create-toggle" class="study-button study-primary" type="button">＋ Nuevo cuaderno</button></div>
+    </header>
+
+    <section id="study-gemini-settings" class="study-panel study-gemini-settings" hidden>
+      <div class="study-section-heading"><div><p class="study-eyebrow">GENERACIÓN CON IA</p><h2>Proveedores</h2></div><button id="study-gemini-settings-close" class="study-icon-button" type="button" aria-label="Cerrar configuración"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <p class="study-privacy-notice">Las claves se guardan localmente en esta extensión. Gemini se intenta primero; si no está disponible, Groq puede generar el material gratis con límites de uso. Si Gemini falla, las notas podrían enviarse a ambos proveedores durante el intento y el respaldo. No envíes información sensible. Consulta las <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">condiciones y privacidad de Gemini</a> y la <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noopener noreferrer">política de datos de Groq</a>.</p>
+      <form id="study-gemini-settings-form">
+        <label class="study-field" for="study-gemini-key">Clave de Gemini API<input id="study-gemini-key" type="password" autocomplete="off" placeholder="Clave de Google AI Studio"></label>
+        <label class="study-field study-provider-field" for="study-groq-key">Clave de Groq (respaldo gratuito)<input id="study-groq-key" type="password" autocomplete="off" placeholder="Clave de Groq Console"></label>
+        <p class="study-provider-help">Crea una clave gratis en <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console</a>. El plan gratuito tiene límites de solicitudes y tokens.</p>
+        <div class="study-gemini-consents">
+          <label><input id="study-gemini-adult" type="checkbox"> Para Gemini: confirmo que tengo 18 años o más.</label>
+          <label><input id="study-gemini-professional" type="checkbox"> Para Gemini: confirmo que mi uso cumple sus requisitos profesionales/comerciales y de audiencia adulta.</label>
+          <label><input id="study-gemini-data-consent" type="checkbox"> Acepto enviar las notas a Google si Gemini se usa.</label>
+          <label><input id="study-groq-data-consent" type="checkbox"> Acepto enviar las notas a Groq como respaldo si Gemini no está disponible.</label>
+        </div>
+        <p id="study-gemini-settings-status" class="study-status" aria-live="polite"></p>
+        <div class="study-form-actions"><button id="study-gemini-key-remove" class="study-button study-secondary" type="button">Quitar claves</button><button class="study-button study-primary" type="submit">Guardar configuración</button></div>
+      </form>
+    </section>
+
+    <section id="study-library" class="study-library">
+      <section class="study-library-list"><div class="study-section-heading"><div><p class="study-eyebrow">TU MATERIAL</p><h2>Mis cuadernos</h2></div><span id="study-book-count" class="study-count">0</span></div><div id="study-books-list" class="study-books-list"></div><p id="study-books-empty" class="study-empty">Todavía no tienes cuadernos. Crea uno y elige al menos una carpeta.</p></section>
+    </section>
+    <dialog id="study-create-panel" class="study-dialog study-create-panel" aria-labelledby="study-create-title">
+      <div class="study-section-heading"><div><p class="study-eyebrow">EMPIEZA A ESTUDIAR</p><h2 id="study-create-title">Crear cuaderno</h2></div><button id="study-create-cancel" class="study-icon-button" type="button" aria-label="Cerrar formulario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <form id="study-create-form">
+        <label class="study-field">Título del cuaderno<input id="study-title-input" type="text" maxlength="100" placeholder="Ej. Biología celular" required></label>
+        <div class="study-source-grid">
+          <fieldset class="study-source-fieldset"><legend>Carpetas <span class="study-required" title="Obligatorio" aria-label="Obligatorio">*</span></legend><div id="study-folder-options" class="study-option-list"></div></fieldset>
+          <fieldset class="study-source-fieldset"><legend>Notas individuales</legend><div id="study-note-options" class="study-option-list"></div></fieldset>
+          <fieldset class="study-source-fieldset"><legend>Etiquetas</legend><div id="study-tag-options" class="study-option-list"></div></fieldset>
+        </div>
+        <p id="study-create-status" class="study-status" aria-live="polite"></p>
+        <div class="study-form-actions"><button id="study-create-submit" class="study-button study-primary" type="submit">Crear cuaderno</button></div>
+      </form>
+    </dialog>
+
+    <section id="study-detail" class="study-detail" hidden>
+      <header class="study-detail-header"><button id="study-back" class="study-button study-secondary" type="button">← Cuadernos</button><div class="study-detail-title"><h2 id="study-current-title"></h2></div></header>
+      <section id="study-related-pages" class="study-related-pages" hidden aria-label="Páginas relacionadas"><h3>Páginas relacionadas</h3><div id="study-related-page-list"></div></section>
+      <section id="study-related-tasks" class="study-related-pages" hidden aria-label="Tareas relacionadas"><h3>Tareas relacionadas</h3><div id="study-related-task-list"></div></section>
+      <p id="study-detail-status" class="study-status" aria-live="polite"></p>
+      <div class="study-layout">
+        <nav class="study-section-nav" aria-label="Material de estudio">
+          <button id="study-generate-material" class="study-button study-primary study-generate-button" type="button">Generar material</button>
+          <p class="study-eyebrow">REPASAR</p>
+          <button type="button" data-study-section="flashcards">▣ <span>Flashcards</span></button>
+          <button type="button" data-study-section="summary">▤ <span>Resumen</span></button>
+          <button type="button" data-study-section="topics">⌁ <span>Temas</span></button>
+          <button type="button" data-study-section="glossary">⌕ <span>Glosario</span></button>
+          <button type="button" data-study-section="exam" class="study-exam-nav">✓ <span>Hacer un examen</span></button>
+          <section class="study-todo-widget" aria-labelledby="study-todo-heading">
+            <div class="study-todo-heading"><h2 id="study-todo-heading">To do</h2><span id="study-todo-count">0</span></div>
+            <p class="study-todo-help">Añade y ordena tus próximos pasos.</p>
+            <form id="study-todo-form" class="study-todo-form"><input id="study-todo-input" type="text" maxlength="180" placeholder="Nueva tarea" aria-label="Nueva tarea" required><button type="submit" aria-label="Agregar tarea" title="Agregar tarea">＋</button></form>
+            <p id="study-todo-empty" class="study-todo-empty">Aún no hay tareas.</p>
+            <ol id="study-todo-list" class="study-todo-list"></ol>
+          </section>
+        </nav>
+        <section class="study-center-column">
+          <article id="study-repaso-panel" class="study-panel study-repaso-panel">
+            <iframe id="study-repaso-editor" class="study-repaso-editor" title="Editor de nota Repaso con herramientas de formato" loading="lazy" scrolling="no"></iframe>
+            <span id="study-repaso-status" class="study-save-status" data-state="idle" aria-live="polite">Sin cambios</span>
+          </article>
+        </section>
+        <aside class="study-right-column" aria-label="Widgets de apoyo"><iframe src="hello.html?studyWidgets=1" title="Música, tareas y Pomodoro" loading="lazy" allow="clipboard-read; clipboard-write" allowtransparency="true"></iframe></aside>
+        <section id="study-split-material-host" class="study-split-material" hidden>
+          <header class="study-material-toolbar"><div><p class="study-eyebrow">MATERIAL GENERADO</p><h2 id="study-split-material-title">Flashcards</h2></div><div class="study-material-toolbar-actions"><button id="study-split-popup" class="study-button study-secondary" type="button">Abrir como popup</button><button id="study-split-close" class="study-icon-button" type="button" aria-label="Cerrar vista dividida"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></header>
+        </section>
+      </div>
+    </section>
+  </main>
+  <dialog id="study-material-dialog" class="study-material-dialog" aria-labelledby="study-material-dialog-title">
+    <header class="study-material-toolbar"><div><p class="study-eyebrow">MATERIAL GENERADO</p><h2 id="study-material-dialog-title">Flashcards</h2></div><div class="study-material-toolbar-actions"><button id="study-material-split" class="study-button study-secondary" type="button">Abrir junto a Repaso</button><button id="study-material-dialog-close" class="study-icon-button study-dialog-close" type="button" aria-label="Cerrar material"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></header>
+    <section id="study-material-panel" class="study-material-panel" aria-live="polite"></section>
+  </dialog>
+  <dialog id="study-book-edit-dialog" class="study-dialog" aria-labelledby="study-book-edit-title"><form id="study-book-edit-form"><div class="study-section-heading"><h2 id="study-book-edit-title">Editar cuaderno</h2><button id="study-book-edit-close" class="study-icon-button" type="button" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><label class="study-field">Título<input id="study-book-edit-name" maxlength="100" required></label><fieldset class="study-source-fieldset"><legend>Carpetas</legend><div id="study-book-edit-folders" class="study-option-list"></div></fieldset><p id="study-book-edit-status" class="study-status" aria-live="polite"></p><div class="study-form-actions"><button id="study-book-edit-cancel" type="button" class="study-button study-secondary">Cancelar</button><button type="submit" class="study-button study-primary">Guardar cambios</button></div></form></dialog>
+  <dialog id="study-generate-dialog" class="study-material-dialog study-generate-dialog" aria-labelledby="study-generate-title">
+    <header class="study-material-toolbar"><div><p class="study-eyebrow">PERSONALIZA EL CONTENIDO</p><h2 id="study-generate-title">Generar material</h2></div><button id="study-generate-close" class="study-icon-button study-dialog-close" type="button" aria-label="Cerrar personalización"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <form id="study-generate-form" class="study-generate-form">
+      <p class="study-generate-help">Indica un tema para orientar todo el material y, si quieres, personaliza cada sección por separado. La IA usará únicamente la información de tus notas.</p>
+      <div class="study-generate-fields">
+        <label class="study-generate-field study-generate-global" for="study-focus-general">Enfoque general <span>Opcional</span><input id="study-focus-general" type="text" maxlength="180" placeholder="Ej. Enfócate en la relación entre estructura y función"></label>
+        <label class="study-generate-field" for="study-focus-summary">Resumen <textarea id="study-focus-summary" data-material-focus="summary" maxlength="240" rows="2" placeholder="Ej. Destaca causas, consecuencias y conceptos clave"></textarea></label>
+        <label class="study-generate-field" for="study-focus-topics">Temas <textarea id="study-focus-topics" data-material-focus="topics" maxlength="240" rows="2" placeholder="Ej. Prioriza los temas que suelen confundirse"></textarea></label>
+        <label class="study-generate-field" for="study-focus-glossary">Glosario <textarea id="study-focus-glossary" data-material-focus="glossary" maxlength="240" rows="2" placeholder="Ej. Incluye términos técnicos y diferencias entre ellos"></textarea></label>
+        <label class="study-generate-field" for="study-focus-flashcards">Flashcards <textarea id="study-focus-flashcards" data-material-focus="flashcards" maxlength="240" rows="2" placeholder="Ej. Practica definiciones y aplicaciones"></textarea></label>
+        <label class="study-generate-field" for="study-focus-exams">Examen <textarea id="study-focus-exams" data-material-focus="exams" maxlength="240" rows="2" placeholder="Ej. Incluye más preguntas de análisis"></textarea></label>
+        <label class="study-generate-field" for="study-focus-plan">Plan para To do <textarea id="study-focus-plan" data-material-focus="studyPlan" maxlength="240" rows="2" placeholder="Ej. Ordena primero lectura, después práctica y repaso"></textarea></label>
+      </div>
+      <div class="study-form-actions"><button id="study-generate-cancel" class="study-button study-secondary" type="button">Cancelar</button><button id="study-generate-submit" class="study-button study-primary" type="submit">Generar material</button></div>
+    </form>
+  </dialog>
+  <dialog id="study-exam-confirm-dialog" class="study-material-dialog study-exam-confirm-dialog" aria-labelledby="study-exam-confirm-title">
+    <header class="study-material-toolbar"><div><p class="study-eyebrow">MODO EXAMEN</p><h2 id="study-exam-confirm-title">¿Iniciar examen?</h2></div><button id="study-exam-confirm-close" class="study-icon-button study-dialog-close" type="button" aria-label="Cerrar aviso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <section class="study-material-panel"><p>Al iniciar, se cerrarán todas las pestañas de Chrome excepto la del examen. Mientras esté activo, se cerrarán las pestañas nuevas y no podrás salir navegando a otra página.</p><p>Al terminar, usa el botón <strong>Salir del examen y volver a Cuadernos</strong> para quitar el bloqueo.</p><div class="study-form-actions"><button id="study-exam-cancel" class="study-button study-secondary" type="button">Cancelar</button><button id="study-exam-confirm" class="study-button study-primary" type="button">Cerrar pestañas e iniciar examen</button></div></section>
+  </dialog>
+  <script src="supabase-sync.js"></script>
+  <script src="study.js"></script>
+  <script src="command-inbox.js"></script>
+  <script src="search-everything.js"></script>
+</body>
+</html>
