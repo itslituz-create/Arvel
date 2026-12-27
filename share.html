@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nota compartida · Arvel</title>
+  <style>
+    :root{color-scheme:dark;--glass:linear-gradient(155deg,rgba(255,255,255,.075),rgba(14,14,18,.58));--line:rgba(255,255,255,.14);--text:#f4f4f5;--muted:rgba(255,255,255,.62)}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(ellipse at 20% 0%,rgba(255,255,255,.06),transparent 48%),radial-gradient(ellipse at 85% 90%,rgba(255,255,255,.04),transparent 52%),#060608;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;display:flex;flex-direction:column}
+    .shell{width:min(1060px,calc(100vw - 28px));margin:16px auto 26px;flex:1 1 auto;display:flex;flex-direction:column;gap:12px}
+    .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--glass);box-shadow:0 12px 32px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(22px)}
+    .brand{display:flex;align-items:center;gap:10px;min-width:0}
+    .brand-title{font-weight:750;font-size:14px;letter-spacing:-.01em}
+    .pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted);font-size:11px;font-weight:650}
+    .pill strong{color:#fff}
+    .presence-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
+    .topbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.08);color:var(--text);font:650 12px system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+    .btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.26);transform:translateY(-1px)}
+    .btn-primary{border-color:transparent;background:#f4f4f5;color:#09090b}
+    .btn-primary:hover{background:#ffffff;border-color:transparent}
+    .editor-card{flex:1 1 auto;display:flex;flex-direction:column;min-height:520px;padding:18px clamp(16px,2.5vw,28px);border:1px solid var(--line);border-radius:20px;background:var(--glass);box-shadow:0 18px 46px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(22px)}
+    .note-title{width:100%;border:0;outline:0;background:transparent;color:#fff;font:750 clamp(24px,3.2vw,34px)/1.2 system-ui,sans-serif;margin:0 0 12px;padding:0}
+    .note-title[readonly]{cursor:default}
+    .note-content{flex:1 1 auto;min-height:320px;outline:0;font-size:16px;line-height:1.68;color:rgba(244,244,245,.92);overflow-wrap:anywhere;position:relative}
+    .note-content img{max-width:100%;border-radius:10px;margin:8px 0}
+    .note-content blockquote{margin:10px 0;padding:8px 14px;border-left:3px solid rgba(255,255,255,.35);background:rgba(255,255,255,.04);border-radius:0 10px 10px 0}
+    .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px;padding:10px;border:1px solid var(--line);border-radius:14px;background:rgba(12,12,16,.55)}
+    .toolbar[hidden]{display:none}
+    .tgroup{display:inline-flex;align-items:center;gap:4px;padding-right:8px;border-right:1px solid rgba(255,255,255,.1)}
+    .tgroup:last-child{border-right:0;padding-right:0}
+    .tbtn{min-width:30px;height:30px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:rgba(255,255,255,.05);color:#e4e4e7;font:650 12px system-ui,sans-serif;cursor:pointer}
+    .tbtn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.16)}
+    .font-readout{font-size:11px;color:var(--muted);min-width:42px;text-align:center}
+    .footer-bar{display:flex;align-items:center;justify-content:space-between;margin-top:10px;color:var(--muted);font-size:11px}
+    .note-sticky-note{display:flex;flex-direction:column;width:min(240px,100%);min-height:110px;padding:9px 11px;margin:8px 0;border:1px solid rgba(58,76,49,.2);border-radius:6px;color:#27352e;background:linear-gradient(145deg,#f8efbb,#f0e39c);box-shadow:2px 5px 12px rgba(0,0,0,.22)}
+    .note-sticky-note[data-note-sticky-color="mint"]{background:linear-gradient(145deg,#d4f2d2,#bfe7bf)}
+    .note-sticky-note[data-note-sticky-color="blue"]{background:linear-gradient(145deg,#d8effb,#bddded)}
+    .note-sticky-note[data-note-sticky-color="pink"]{background:linear-gradient(145deg,#f9dce3,#ecc3ce)}
+    dialog.arvel-modal{width:min(400px,calc(100vw - 24px));padding:22px;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:linear-gradient(155deg,rgba(28,28,34,.9),rgba(12,12,16,.95));color:#f4f4f5;box-shadow:0 24px 64px rgba(0,0,0,.68);backdrop-filter:blur(24px)}
+    dialog.arvel-modal::backdrop{background:rgba(0,0,0,.68);backdrop-filter:blur(5px)}
+    dialog.arvel-modal h2{margin:0 0 8px;font-size:19px}
+    dialog.arvel-modal p{margin:0 0 14px;color:var(--muted);font-size:13px}
+    dialog.arvel-modal input{width:100%;height:38px;margin-bottom:10px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font:inherit;outline:none}
+    dialog.arvel-modal input:focus{border-color:rgba(255,255,255,.45)}
+    .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+    .auth-gate,.state-card{margin:auto;width:min(440px,100%);padding:28px;border:1px solid var(--line);border-radius:20px;background:var(--glass);backdrop-filter:blur(22px)}
+    .state-card{text-align:center}
+    .state-card h2{margin:12px 0 8px;font-size:22px}
+    .state-card p{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .auth-gate[hidden],.editor-card[hidden],.state-card[hidden]{display:none}
+    .status-msg{margin:8px 0 0;font-size:12px;color:#e4e4e7}
+    .status-msg.err{color:#fca5a5}
+    .hl-palette{display:flex;gap:5px;align-items:center}
+    .hl-dot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+    @media print{.topbar,.toolbar,.footer-bar{display:none!important}body{background:#fff;color:#000}.editor-card{border:0;box-shadow:none;background:none}.note-title,.note-content{color:#000}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-title">Arvel</span>
+        <span id="perm-badge" class="pill">Cargando…</span>
+        <span id="presence-pill" class="pill" hidden title="Personas viendo esta nota ahora">
+          <span class="presence-dot" aria-hidden="true"></span>
+          <strong id="presence-count">1</strong>
+          <span>en la nota</span>
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <button id="font-dec" class="btn" type="button" title="Disminuir letra">A−</button>
+        <span id="font-size-label" class="font-readout">16 px</span>
+        <button id="font-inc" class="btn" type="button" title="Aumentar letra">A+</button>
+        <button id="btn-pdf" class="btn" type="button">PDF</button>
+        <button id="btn-copy-note" class="btn" type="button" hidden>Guardar copia en mis notas</button>
+        <a class="btn btn-primary" href="https://github.com/itslituz-create/Arvel" target="_blank" rel="noopener noreferrer">Probar Arvel</a>
+      </div>
+    </header>
+
+    <section id="state-card" class="state-card" hidden>
+      <span id="state-badge" class="pill">Arvel Notas</span>
+      <h2 id="state-title">Cargando nota…</h2>
+      <p id="state-message"></p>
+      <a class="btn btn-primary" href="https://github.com/itslituz-create/Arvel" target="_blank" rel="noopener noreferrer">Probar Arvel</a>
+    </section>
+
+    <section id="auth-gate" class="auth-gate" hidden>
+      <h2>Nota privada de Arvel</h2>
+      <p>El autor restringió esta nota únicamente a usuarios de Arvel. Inicia sesión con tu cuenta para abrirla.</p>
+      <form id="gate-login-form">
+        <input id="gate-email" type="email" placeholder="Correo electrónico" required>
+        <input id="gate-pass" type="password" placeholder="Contraseña" required>
+        <button class="btn btn-primary" type="submit" style="width:100%">Iniciar sesión</button>
+        <p id="gate-status" class="status-msg"></p>
+      </form>
+    </section>
+
+    <main id="editor-card" class="editor-card" hidden>
+      <input id="note-title" class="note-title" type="text" maxlength="120" placeholder="Sin título">
+      <div id="note-content" class="note-content" contenteditable="true"></div>
+      <div id="edit-toolbar" class="toolbar" role="toolbar" aria-label="Formato" hidden>
+        <div class="tgroup">
+          <button class="tbtn" type="button" data-cmd="bold"><b>B</b></button>
+          <button class="tbtn" type="button" data-cmd="italic"><i>I</i></button>
+          <button class="tbtn" type="button" data-cmd="underline"><u>U</u></button>
+          <button class="tbtn" type="button" data-cmd="strikeThrough"><s>S</s></button>
+        </div>
+        <div class="tgroup">
+          <button class="tbtn" type="button" data-block="h2">H₂</button>
+          <button class="tbtn" type="button" data-block="blockquote">❝</button>
+        </div>
+        <div class="tgroup">
+          <button class="tbtn" type="button" data-cmd="insertUnorderedList">•≡</button>
+          <button class="tbtn" type="button" data-cmd="insertOrderedList">1.≡</button>
+          <button class="tbtn" type="button" data-cmd="indent">⇥</button>
+          <button class="tbtn" type="button" data-cmd="outdent">⇤</button>
+        </div>
+        <div class="tgroup">
+          <button class="tbtn" type="button" data-cmd="justifyLeft">≡L</button>
+          <button class="tbtn" type="button" data-cmd="justifyCenter">≡C</button>
+          <button class="tbtn" type="button" data-cmd="justifyRight">≡R</button>
+        </div>
+        <div class="tgroup hl-palette" aria-label="Resaltar">
+          <button class="hl-dot" type="button" data-hl="#fff2a8" style="background:#fff2a8" title="Amarillo"></button>
+          <button class="hl-dot" type="button" data-hl="#ffd6a5" style="background:#ffd6a5" title="Naranja"></button>
+          <button class="hl-dot" type="button" data-hl="#ffc7ce" style="background:#ffc7ce" title="Rosa"></button>
+          <button class="hl-dot" type="button" data-hl="#d9c2ff" style="background:#d9c2ff" title="Morado"></button>
+          <button class="hl-dot" type="button" data-hl="#c6f6d5" style="background:#c6f6d5" title="Verde"></button>
+          <button class="tbtn" type="button" id="btn-sticky" title="Nota adhesiva">Nota</button>
+          <button class="tbtn" type="button" id="btn-link" title="Insertar enlace">↗</button>
+          <button class="tbtn" type="button" data-cmd="removeFormat" title="Quitar formato">Tx</button>
+          <button class="tbtn" type="button" data-cmd="undo" title="Deshacer">↶</button>
+          <button class="tbtn" type="button" data-cmd="redo" title="Rehacer">↷</button>
+        </div>
+      </div>
+      <div class="footer-bar">
+        <span id="sync-status">Conectando en tiempo real…</span>
+        <span id="share-meta"></span>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="copy-modal" class="arvel-modal">
+    <h2>Guardar copia en mis notas</h2>
+    <p id="copy-modal-desc">Inicia sesión con tu cuenta de Arvel para guardar esta nota en tu nube, o descárgala localmente.</p>
+    <form id="copy-login-form">
+      <input id="copy-email" type="email" placeholder="Correo de tu cuenta Arvel">
+      <input id="copy-pass" type="password" placeholder="Contraseña">
+      <p id="copy-status" class="status-msg"></p>
+      <div class="modal-actions">
+        <button class="btn" type="button" id="copy-download-btn">Descargar HTML</button>
+        <button class="btn" type="button" id="copy-close-btn">Cerrar</button>
+        <button class="btn btn-primary" type="submit">Guardar en mi Arvel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (() => {
+      const SUPABASE_URL = 'https://ukswjmmkwjpbakilwupi.supabase.co';
+      const ANON_KEY = 'sb_publishable_KGUhtgsYnM0MLmtBCbcs5A_XS9nvXZz';
+      const SHARE_API_BASE = SUPABASE_URL + '/functions/v1/share';
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('token') || params.get('shareToken') || '').trim();
+      const clientId = 'web-' + Math.random().toString(36).slice(2, 10);
+      const tokenKey = 'arvel_web_jwt_v1';
+
+      let userJwt = sessionStorage.getItem(tokenKey) || '';
+      let share = null;
+      let canEdit = false;
+      let fontSize = 16;
+      let saveTimer = 0;
+      let ws = null;
+      let hbTimer = 0;
+      let refCounter = 1;
+      let applyingRemote = false;
+
+      const byId = (id) => document.getElementById(id);
+      const titleEl = byId('note-title');
+      const contentEl = byId('note-content');
+      const toolbarEl = byId('edit-toolbar');
+      const syncStatusEl = byId('sync-status');
+      const permBadgeEl = byId('perm-badge');
+      const presencePillEl = byId('presence-pill');
+      const presenceEl = byId('presence-count');
+      const copyBtnEl = byId('btn-copy-note');
+      const authGateEl = byId('auth-gate');
+      const editorCardEl = byId('editor-card');
+      const stateCardEl = byId('state-card');
+      const stateBadgeEl = byId('state-badge');
+      const stateTitleEl = byId('state-title');
+      const stateMessageEl = byId('state-message');
+
+      function showState(badge, title, message, isError) {
+        permBadgeEl.textContent = badge;
+        stateBadgeEl.textContent = badge;
+        stateBadgeEl.style.color = isError ? '#fca5a5' : '';
+        stateTitleEl.textContent = title;
+        stateMessageEl.textContent = message;
+        stateCardEl.hidden = false;
+        authGateEl.hidden = true;
+        editorCardEl.hidden = true;
+      }
+
+      function apiHeaders(extra = {}) {
+        const hdrs = { apikey: ANON_KEY, ...extra };
+        if (userJwt) hdrs.Authorization = 'Bearer ' + userJwt;
+        return hdrs;
+      }
+
+      function hydrateShareAttachments(html) {
+        const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        doc.querySelectorAll('img[data-note-attachment-id]').forEach((img) => {
+          const id = img.getAttribute('data-note-attachment-id');
+          if (id && share) {
+            img.src = SHARE_API_BASE + '?token=' + encodeURIComponent(share.share_id) + '&action=attachment&attId=' + encodeURIComponent(id);
+          }
+        });
+        return doc.body.innerHTML;
+      }
+
+      function renderShare(data) {
+        share = data;
+        canEdit = data.permission === 'edit';
+        document.title = (data.title || 'Nota compartida') + ' · Arvel';
+        permBadgeEl.textContent = canEdit ? 'Edición en vivo' : 'Solo lectura';
+        presencePillEl.hidden = false;
+        copyBtnEl.hidden = false;
+        stateCardEl.hidden = true;
+        authGateEl.hidden = true;
+        editorCardEl.hidden = false;
+        titleEl.value = data.title || 'Sin título';
+        titleEl.readOnly = !canEdit;
+        contentEl.contentEditable = canEdit ? 'true' : 'false';
+        toolbarEl.hidden = !canEdit;
+        contentEl.innerHTML = data.content_format === 'html'
+          ? hydrateShareAttachments(data.content)
+          : '<p>' + String(data.content || '').replace(/\n/g, '</p><p>') + '</p>';
+      }
+
+      function updateFontSize(delta) {
+        fontSize = Math.max(12, Math.min(28, fontSize + delta));
+        contentEl.style.fontSize = fontSize + 'px';
+        byId('font-size-label').textContent = fontSize + ' px';
+      }
+      byId('font-dec').addEventListener('click', () => updateFontSize(-2));
+      byId('font-inc').addEventListener('click', () => updateFontSize(2));
+      byId('btn-pdf').addEventListener('click', () => window.print());
+
+      toolbarEl.querySelectorAll('[data-cmd]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!canEdit) return;
+          contentEl.focus();
+          document.execCommand(btn.dataset.cmd, false, null);
+          onLocalEdit();
+        });
+      });
+      toolbarEl.querySelectorAll('[data-block]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!canEdit) return;
+          contentEl.focus();
+          document.execCommand('formatBlock', false, '<' + btn.dataset.block + '>');
+          onLocalEdit();
+        });
+      });
+      toolbarEl.querySelectorAll('[data-hl]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!canEdit) return;
+          contentEl.focus();
+          document.execCommand('hiliteColor', false, btn.dataset.hl);
+          onLocalEdit();
+        });
+      });
+      byId('btn-link').addEventListener('click', () => {
+        if (!canEdit) return;
+        const href = prompt('URL del enlace:');
+        if (!href) return;
+        contentEl.focus();
+        document.execCommand('createLink', false, href);
+        onLocalEdit();
+      });
+      byId('btn-sticky').addEventListener('click', () => {
+        if (!canEdit) return;
+        const sticky = document.createElement('div');
+        sticky.className = 'note-sticky-note';
+        sticky.dataset.noteSticky = 'true';
+        sticky.dataset.noteStickyColor = 'yellow';
+        sticky.textContent = 'Nota adhesiva';
+        contentEl.appendChild(sticky);
+        onLocalEdit();
+      });
+
+      async function saveToServer() {
+        if (!canEdit || !share) return;
+        syncStatusEl.textContent = 'Guardando…';
+        try {
+          const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(share.share_id) + '&action=save', {
+            method: 'POST',
+            headers: apiHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ title: titleEl.value, content: contentEl.innerHTML, clientId })
+          });
+          const payload = await res.json();
+          if (!res.ok) throw new Error(payload.error || 'Error guardando');
+          syncStatusEl.textContent = 'Sincronizado en tiempo real';
+        } catch (err) {
+          syncStatusEl.textContent = err.message || 'Sin conexión';
+        }
+      }
+
+      function onLocalEdit() {
+        if (applyingRemote || !canEdit || !share) return;
+        sendRealtimeBroadcast({ type: 'note_patch', clientId, title: titleEl.value, content: contentEl.innerHTML });
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveToServer, 450);
+      }
+
+      titleEl.addEventListener('input', onLocalEdit);
+      contentEl.addEventListener('input', onLocalEdit);
+
+      function sendRealtimeBroadcast(payload) {
+        if (!ws || ws.readyState !== 1 || !share) return;
+        ws.send(JSON.stringify({
+          topic: 'realtime:share:' + share.share_id,
+          event: 'broadcast',
+          payload: { type: 'broadcast', event: 'note_patch', payload },
+          ref: String(refCounter++)
+        }));
+      }
+
+      function connectRealtime() {
+        if (!share) return;
+        const wsUrl = SUPABASE_URL.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(ANON_KEY) + '&vsn=1.0.0';
+        ws = new WebSocket(wsUrl);
+        const topic = 'realtime:share:' + share.share_id;
+        const presences = new Set([clientId]);
+
+        ws.addEventListener('open', () => {
+          ws.send(JSON.stringify({
+            topic,
+            event: 'phx_join',
+            payload: {
+              config: {
+                broadcast: { self: false },
+                presence: { key: clientId },
+                postgres_changes: [{ event: '*', schema: 'public', table: 'shared_notes', filter: 'share_id=eq.' + share.share_id }]
+              }
+            },
+            ref: String(refCounter++)
+          }));
+          ws.send(JSON.stringify({
+            topic,
+            event: 'presence',
+            payload: { type: 'presence', event: 'track', payload: { clientId, joinedAt: Date.now() } },
+            ref: String(refCounter++)
+          }));
+          syncStatusEl.textContent = 'Conectado en tiempo real';
+          clearInterval(hbTimer);
+          hbTimer = setInterval(() => {
+            if (ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(refCounter++) }));
+            }
+          }, 25000);
+        });
+
+        ws.addEventListener('message', (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch { return; }
+          if (msg.event === 'presence_state') {
+            presences.clear();
+            Object.keys(msg.payload || {}).forEach((k) => presences.add(k));
+            presences.add(clientId);
+            presenceEl.textContent = String(Math.max(1, presences.size));
+          } else if (msg.event === 'presence_diff') {
+            Object.keys(msg.payload?.joins || {}).forEach((k) => presences.add(k));
+            Object.keys(msg.payload?.leaves || {}).forEach((k) => presences.delete(k));
+            presenceEl.textContent = String(Math.max(1, presences.size));
+          } else if (msg.event === 'broadcast' && msg.payload?.payload?.type === 'note_patch') {
+            const patch = msg.payload.payload;
+            if (patch.clientId === clientId) return;
+            applyingRemote = true;
+            if (typeof patch.title === 'string' && titleEl.value !== patch.title) titleEl.value = patch.title;
+            if (typeof patch.content === 'string' && contentEl.innerHTML !== patch.content) {
+              contentEl.innerHTML = hydrateShareAttachments(patch.content);
+            }
+            applyingRemote = false;
+            syncStatusEl.textContent = 'Actualizado en vivo';
+          } else if (msg.event === 'postgres_changes') {
+            const rec = msg.payload?.data?.record;
+            if (!rec) return;
+            if (rec.is_blocked) {
+              showState('Acceso bloqueado', 'Enlace bloqueado', 'El autor bloqueó temporalmente el acceso a esta nota compartida.', true);
+              ws?.close();
+              return;
+            }
+            canEdit = rec.permission === 'edit';
+            permBadgeEl.textContent = canEdit ? 'Edición en vivo' : 'Solo lectura';
+            titleEl.readOnly = !canEdit;
+            contentEl.contentEditable = canEdit ? 'true' : 'false';
+            toolbarEl.hidden = !canEdit;
+          }
+        });
+
+        ws.addEventListener('close', () => {
+          clearInterval(hbTimer);
+          if (!stateCardEl.hidden) return;
+          syncStatusEl.textContent = 'Reconectando…';
+          setTimeout(connectRealtime, 3000);
+        });
+      }
+
+      async function signInArvel(email, password) {
+        const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.access_token) throw new Error(data.error_description || data.msg || 'Credenciales inválidas');
+        userJwt = data.access_token;
+        sessionStorage.setItem(tokenKey, userJwt);
+        return userJwt;
+      }
+
+      const copyModal = byId('copy-modal');
+      copyBtnEl.addEventListener('click', async () => {
+        if (!share) return;
+        byId('copy-status').textContent = '';
+        if (userJwt) {
+          try {
+            const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(share.share_id) + '&action=copy', {
+              method: 'POST',
+              headers: apiHeaders()
+            });
+            if (res.ok) { alert('Copia guardada en tu cuenta de Arvel.'); return; }
+          } catch {}
+        }
+        copyModal.showModal();
+      });
+      byId('copy-close-btn').addEventListener('click', () => copyModal.close());
+      byId('copy-download-btn').addEventListener('click', () => {
+        const blob = new Blob(['<h1>' + (titleEl.value || 'Nota') + '</h1>' + contentEl.innerHTML], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (titleEl.value || 'nota-arvel') + '.html';
+        a.click();
+      });
+      byId('copy-login-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const status = byId('copy-status');
+        status.className = 'status-msg';
+        status.textContent = 'Guardando en tu cuenta…';
+        try {
+          if (!userJwt) {
+            await signInArvel(byId('copy-email').value.trim(), byId('copy-pass').value);
+          }
+          const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(share.share_id) + '&action=copy', {
+            method: 'POST',
+            headers: apiHeaders()
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'No se pudo guardar');
+          status.textContent = '¡Listo! Copia guardada en tu Arvel.';
+        } catch (err) {
+          status.className = 'status-msg err';
+          status.textContent = err.message;
+        }
+      });
+
+      byId('gate-login-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const st = byId('gate-status');
+        st.className = 'status-msg';
+        st.textContent = 'Verificando…';
+        try {
+          await signInArvel(byId('gate-email').value.trim(), byId('gate-pass').value);
+          await loadInitialShare();
+        } catch (err) {
+          st.className = 'status-msg err';
+          st.textContent = err.message;
+        }
+      });
+
+      async function loadInitialShare() {
+        if (!token) {
+          showState('Arvel Notas', 'Enlace incompleto', 'Falta el token de la nota compartida en la URL.', true);
+          return;
+        }
+        const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(token) + '&action=get', {
+          headers: apiHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 || data.code === 'AUTH_REQUIRED') {
+          permBadgeEl.textContent = 'Requiere cuenta Arvel';
+          stateCardEl.hidden = true;
+          editorCardEl.hidden = true;
+          authGateEl.hidden = false;
+          return;
+        }
+        if (res.status === 403 || data.code === 'BLOCKED') {
+          showState('Acceso bloqueado', 'Enlace bloqueado', data.error || 'El autor bloqueó temporalmente el acceso a esta nota.', true);
+          return;
+        }
+        if (!res.ok || !data.share) {
+          showState('Arvel Notas', 'Nota no encontrada', data.error || 'Este enlace no existe o fue eliminado.', true);
+          return;
+        }
+        renderShare(data.share);
+        connectRealtime();
+      }
+
+      loadInitialShare().catch(() => {
+        showState('Arvel Notas', 'Error de conexión', 'No se pudo cargar la nota compartida.', true);
+      });
+    })();
+  </script>
+</body>
+</html>
