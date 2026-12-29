@@ -221,23 +221,426 @@
         return doc.body.innerHTML;
       }
 
+      let lastLocalEditAt = 0;
+      let isDirtyLocal = false;
+      let isComposing = false;
+      let pendingRemotePatch = null;
+      let lastAppliedRemoteTitle = null;
+      let lastAppliedRemoteContent = null;
+
+      function computeEffectiveCanEdit() {
+        if (!share || share.is_blocked) return false;
+        if (share.is_owner) return true;
+        return share.permission === 'edit' && navigator.onLine !== false;
+      }
+
+      function applyEditableState() {
+        canEdit = computeEffectiveCanEdit();
+        const offlineLocked = share && !share.is_owner && share.permission === 'edit' && navigator.onLine === false;
+        permBadgeEl.textContent = offlineLocked
+          ? 'Sin conexión · Solo lectura'
+          : (canEdit ? 'Edición en vivo' : 'Solo lectura');
+        titleEl.readOnly = !canEdit;
+        contentEl.contentEditable = canEdit ? 'true' : 'false';
+        toolbarEl.hidden = !canEdit;
+      }
+
+      window.addEventListener('online', () => {
+        if (share) {
+          applyEditableState();
+          syncStatusEl.textContent = 'Conectado en tiempo real';
+        }
+      });
+      window.addEventListener('offline', () => {
+        if (share) {
+          applyEditableState();
+          syncStatusEl.textContent = 'Sin conexión';
+        }
+      });
+
+      function decodeSharedCanvas(content, format) {
+        const rawOrig = String(content || '').trim();
+        const stripped = rawOrig.replace(/^<(?:p|div)[^>]*>/i, '').replace(/<\/(?:p|div)>$/i, '').trim();
+        const unescaped = stripped
+          .replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&#39;/g, "'")
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+        const fmt = String(format || '').toLowerCase();
+        for (const raw of [rawOrig, stripped, unescaped]) {
+          if ((fmt === 'arvel_canvas_v1' || (raw.startsWith('{') && raw.includes('"canvas"'))) && raw.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && parsed.canvas && typeof parsed.canvas === 'object') {
+                return {
+                  noteMode: String(parsed.noteMode || 'handwriting').toLowerCase(),
+                  html: String(parsed.html || ''),
+                  backgroundColor: parsed.backgroundColor ? String(parsed.backgroundColor).trim().toUpperCase() : null,
+                  canvas: parsed.canvas
+                };
+              }
+            } catch (_) {}
+          }
+        }
+        return { noteMode: 'text', html: String(content || ''), backgroundColor: null, canvas: null };
+      }
+
+      let currentSharedCanvasZoom = 1;
+      let currentSharedPaperTheme = 'dark';
+      let currentCanvasState = null; // { noteMode, html, backgroundColor, canvas, tool, color, width, hlColor, hlWidth, mixedMode, undo, redo }
+      let canvasSaveTimer = 0;
+
+      function encodeCurrentCanvasEnvelope() {
+        if (!currentCanvasState) return null;
+        const payload = {
+          format: 'arvel_canvas_v1',
+          noteMode: currentCanvasState.noteMode === 'mixed' ? 'mixed' : 'handwriting',
+          html: currentCanvasState.noteMode === 'mixed' ? (currentCanvasState.html || '') : '',
+          backgroundColor: currentSharedPaperTheme === 'light' ? '#FFFFFF' : '#000000',
+          canvas: currentCanvasState.canvas
+        };
+        return JSON.stringify(payload);
+      }
+
+      function scheduleCanvasSync() {
+        if (!currentCanvasState || !share || !canEdit || currentCanvasState.standalone) return;
+        const encoded = encodeCurrentCanvasEnvelope();
+        if (!encoded) return;
+        lastLocalEditAt = Date.now();
+        sendRealtimeBroadcast({ type: 'note_patch', clientId, title: titleEl.value, content: encoded, updatedAt: lastLocalEditAt });
+        clearTimeout(canvasSaveTimer);
+        canvasSaveTimer = setTimeout(async () => {
+          syncStatusEl.textContent = 'Guardando…';
+          try {
+            const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(share.share_id) + '&action=save', {
+              method: 'POST',
+              headers: apiHeaders({ 'Content-Type': 'application/json' }),
+              body: JSON.stringify({ title: titleEl.value, content: encoded, content_format: 'arvel_canvas_v1', clientId })
+            });
+            if (!res.ok) throw new Error('Error guardando');
+            syncStatusEl.textContent = 'Sincronizado en tiempo real';
+          } catch (_) {
+            syncStatusEl.textContent = 'Sin conexión';
+          }
+        }, 420);
+      }
+
+      function drawCanvasStrokesOnCtx(ctx, canvasDoc, pw, ph, scale) {
+        ctx.clearRect(0, 0, pw, ph);
+        const tpl = String(canvasDoc.pageTemplate || 'NONE').toUpperCase();
+        if (tpl !== 'NONE') {
+          ctx.save();
+          ctx.strokeStyle = currentSharedPaperTheme === 'dark' ? 'rgba(255,255,255,.14)' : 'rgba(100,116,139,.24)';
+          ctx.lineWidth = 1;
+          if (tpl === 'LINED' || tpl === 'LINED_NARROW') {
+            const step = (tpl === 'LINED_NARROW' ? 36 : 56) * scale;
+            for (let y = step; y < ph; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); }
+          } else if (tpl === 'GRID' || tpl === 'GRID_NARROW') {
+            const step = (tpl === 'GRID_NARROW' ? 30 : 48) * scale;
+            for (let x = step; x < pw; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ph); ctx.stroke(); }
+            for (let y = step; y < ph; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); }
+          }
+          ctx.restore();
+        }
+        if (canvasDoc.pageFormat === 'A4') {
+          const pages = Math.max(1, Number(canvasDoc.pageCount) || Math.ceil((Number(canvasDoc.logicalHeight) || 1414) / 1414));
+          ctx.save();
+          ctx.strokeStyle = currentSharedPaperTheme === 'light' ? 'rgba(15,23,42,.22)' : 'rgba(255,255,255,.22)';
+          ctx.setLineDash([6, 6]);
+          for (let p = 1; p < pages; p++) { const y = p * 1414 * scale; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); }
+          ctx.fillStyle = currentSharedPaperTheme === 'light' ? 'rgba(15,23,42,.45)' : 'rgba(255,255,255,.45)';
+          ctx.font = '600 11px system-ui,sans-serif';
+          ctx.textAlign = 'right';
+          for (let p = 1; p <= pages; p++) { ctx.fillText(p + ' / ' + pages, pw - 10, p * 1414 * scale - 8); }
+          ctx.restore();
+        }
+        const strokes = (Array.isArray(canvasDoc.strokes) ? canvasDoc.strokes : []).slice().sort((a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0));
+        strokes.forEach((s) => {
+          const pts = Array.isArray(s.points) ? s.points : [];
+          if (!pts.length) return;
+          const op = Number.isFinite(Number(s.opacity)) ? Math.max(0.05, Math.min(1, Number(s.opacity))) : 1;
+          const bw = Math.max(1, (Number(s.strokeWidth) || 4) * scale);
+          ctx.save();
+          ctx.globalAlpha = String(s.penStyle).toUpperCase() === 'PENCIL' ? Math.max(0.08, op * 0.8) : op;
+          ctx.strokeStyle = s.colorHex || '#1F2937';
+          ctx.fillStyle = s.colorHex || '#1F2937';
+          ctx.lineWidth = bw;
+          ctx.lineCap = String(s.tool).toUpperCase() === 'HIGHLIGHTER' || String(s.penStyle).toUpperCase() === 'MARKER' ? 'square' : 'round';
+          ctx.lineJoin = 'round';
+          if (pts.length === 1) { ctx.beginPath(); ctx.arc(pts[0].x * scale, pts[0].y * scale, bw * 0.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+          if (s.straight) { ctx.beginPath(); ctx.moveTo(pts[0].x * scale, pts[0].y * scale); ctx.lineTo(pts[pts.length - 1].x * scale, pts[pts.length - 1].y * scale); ctx.stroke(); ctx.restore(); return; }
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x * scale, pts[0].y * scale);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = ((pts[i].x + pts[i + 1].x) * 0.5) * scale;
+            const my = ((pts[i].y + pts[i + 1].y) * 0.5) * scale;
+            ctx.quadraticCurveTo(pts[i].x * scale, pts[i].y * scale, mx, my);
+          }
+          ctx.lineTo(pts[pts.length - 1].x * scale, pts[pts.length - 1].y * scale);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      function renderSharedCanvasPayload(decoded, opts = {}) {
+        const isStandalone = Boolean(opts.standalone);
+        const allowDraw = isStandalone || canEdit;
+        if (!currentCanvasState || opts.resetState) {
+          const rawBg = String(decoded.backgroundColor || '').trim().toUpperCase();
+          if (rawBg === '#FFFFFF' || rawBg === '#FFF') currentSharedPaperTheme = 'light';
+          else if (rawBg === '#000000' || rawBg === '#0E1117' || rawBg === '#0A0C10') currentSharedPaperTheme = 'dark';
+          currentCanvasState = {
+            noteMode: decoded.noteMode || 'handwriting',
+            html: decoded.html || '',
+            canvas: decoded.canvas || { schemaVersion: 1, logicalWidth: 1000, logicalHeight: 1414, pageFormat: 'INFINITE', pageTemplate: 'NONE', strokes: [], textBoxes: [], images: [], formulas: [] },
+            tool: 'PEN',
+            color: currentSharedPaperTheme === 'dark' ? '#FFFFFF' : '#18181B',
+            width: 5,
+            hlColor: '#FDE047',
+            hlWidth: 24,
+            mixedMode: allowDraw ? 'draw' : 'text',
+            undo: [],
+            redo: [],
+            standalone: isStandalone
+          };
+        } else {
+          currentCanvasState.canvas = decoded.canvas;
+          if (typeof decoded.html === 'string') currentCanvasState.html = decoded.html;
+          currentCanvasState.noteMode = decoded.noteMode || currentCanvasState.noteMode;
+        }
+        const st = currentCanvasState;
+
+        let host = byId('shared-canvas-host');
+        if (!host) {
+          host = document.createElement('div');
+          host.id = 'shared-canvas-host';
+          host.style.cssText = 'display:flex;flex-direction:column;gap:10px;width:100%;';
+          contentEl.parentNode.insertBefore(host, contentEl);
+        }
+        host.hidden = false;
+        host.replaceChildren();
+        contentEl.hidden = true;
+        toolbarEl.hidden = true;
+
+        const bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;padding:6px 8px;border-radius:12px;background:rgba(20,24,32,.78);border:1px solid rgba(255,255,255,.12);';
+        const mk = (txt, title, fn, active = false) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn'; b.textContent = txt; b.title = title;
+          if (active) b.style.cssText = 'background:rgba(96,165,250,.28);border-color:#60a5fa;color:#fff;';
+          b.onclick = fn; return b;
+        };
+
+        if (allowDraw) {
+          const penColors = ['#18181B', '#FFFFFF', '#2563EB', '#DC2626', '#16A34A', '#9333EA', '#EA580C', '#0891B2', '#64748B'];
+          const undoBtn = mk('↶', 'Deshacer', () => {
+            if (!st.undo.length) return;
+            st.redo.push(JSON.stringify(st.canvas));
+            st.canvas = JSON.parse(st.undo.pop());
+            scheduleCanvasSync(); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone });
+          });
+          const redoBtn = mk('↷', 'Rehacer', () => {
+            if (!st.redo.length) return;
+            st.undo.push(JSON.stringify(st.canvas));
+            st.canvas = JSON.parse(st.redo.pop());
+            scheduleCanvasSync(); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone });
+          });
+          const penBtn = mk('✎ Pluma', 'Pluma', () => { st.tool = 'PEN'; st.mixedMode = 'draw'; renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); }, st.tool === 'PEN' && st.mixedMode === 'draw');
+          const hlBtn = mk('▮ Resaltar', 'Resaltador', () => { st.tool = 'HIGHLIGHTER'; st.mixedMode = 'draw'; renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); }, st.tool === 'HIGHLIGHTER' && st.mixedMode === 'draw');
+          const erBtn = mk('⌫ Borrar', 'Borrador', () => { st.tool = 'ERASER'; st.mixedMode = 'draw'; renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); }, st.tool === 'ERASER' && st.mixedMode === 'draw');
+          bar.append(undoBtn, redoBtn, penBtn, hlBtn, erBtn);
+          if (st.noteMode === 'mixed') {
+            bar.append(mk(st.mixedMode === 'draw' ? '⌨ Texto' : '✍ A mano', 'Alternar texto / dibujo', () => {
+              st.mixedMode = st.mixedMode === 'draw' ? 'text' : 'draw';
+              renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone });
+            }, st.mixedMode === 'text'));
+          }
+          const tplSel = document.createElement('select');
+          tplSel.className = 'btn';
+          [['NONE', 'Lisa'], ['LINED', 'Rayada'], ['LINED_NARROW', 'Rayada estrecha'], ['GRID', 'Cuadrícula'], ['GRID_NARROW', 'Cuadrícula fina']].forEach(([v, l]) => {
+            const o = document.createElement('option'); o.value = v; o.textContent = l;
+            if ((st.canvas.pageTemplate || 'NONE') === v) o.selected = true;
+            tplSel.append(o);
+          });
+          tplSel.onchange = () => { st.canvas.pageTemplate = tplSel.value; scheduleCanvasSync(); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); };
+          const fmtBtn = mk(st.canvas.pageFormat === 'A4' ? 'A4' : '∞', 'Cambiar A4 / Infinito', () => {
+            st.canvas.pageFormat = st.canvas.pageFormat === 'A4' ? 'INFINITE' : 'A4';
+            scheduleCanvasSync(); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone });
+          });
+          const colorDots = document.createElement('div');
+          colorDots.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:0 4px;';
+          const activeHex = st.tool === 'HIGHLIGHTER' ? st.hlColor : st.color;
+          penColors.forEach((hex) => {
+            const d = document.createElement('button'); d.type = 'button';
+            d.style.cssText = 'width:18px;height:18px;border-radius:50%;border:' + (activeHex.toUpperCase() === hex ? '2px solid #60a5fa' : '1px solid rgba(255,255,255,.35)') + ';background:' + hex + ';cursor:pointer;padding:0;';
+            d.onclick = () => { if (st.tool === 'HIGHLIGHTER') st.hlColor = hex; else st.color = hex; renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); };
+            colorDots.append(d);
+          });
+          const customColor = document.createElement('input'); customColor.type = 'color'; customColor.value = activeHex;
+          customColor.style.cssText = 'width:22px;height:22px;border:0;border-radius:50%;background:transparent;cursor:pointer;padding:0;';
+          customColor.oninput = () => { if (st.tool === 'HIGHLIGHTER') st.hlColor = customColor.value; else st.color = customColor.value; };
+          colorDots.append(customColor);
+          const sizeInp = document.createElement('input'); sizeInp.type = 'range'; sizeInp.min = st.tool === 'HIGHLIGHTER' ? '12' : '2'; sizeInp.max = st.tool === 'HIGHLIGHTER' ? '48' : '24'; sizeInp.value = String(st.tool === 'HIGHLIGHTER' ? st.hlWidth : st.width);
+          sizeInp.style.cssText = 'width:68px;accent-color:#60a5fa;';
+          sizeInp.oninput = () => { if (st.tool === 'HIGHLIGHTER') st.hlWidth = Number(sizeInp.value); else st.width = Number(sizeInp.value); };
+          bar.append(colorDots, sizeInp, tplSel, fmtBtn);
+        }
+
+        const zOut = mk('−', 'Alejar', () => { currentSharedCanvasZoom = Math.max(0.5, +(currentSharedCanvasZoom - 0.25).toFixed(2)); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); });
+        const zLabel = document.createElement('span'); zLabel.className = 'pill'; zLabel.textContent = Math.round(currentSharedCanvasZoom * 100) + '%';
+        const zIn = mk('+', 'Acercar', () => { currentSharedCanvasZoom = Math.min(2.5, +(currentSharedCanvasZoom + 0.25).toFixed(2)); renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone }); });
+        const paperBtn = mk(currentSharedPaperTheme === 'light' ? 'Hoja oscura' : 'Hoja clara', 'Cambiar blanco / negro', () => {
+          currentSharedPaperTheme = currentSharedPaperTheme === 'light' ? 'dark' : 'light';
+          if (allowDraw) scheduleCanvasSync();
+          renderSharedCanvasPayload({ noteMode: st.noteMode, html: st.html, canvas: st.canvas }, { standalone: isStandalone });
+        });
+        const fsBtn = mk('⛶', 'Pantalla completa', () => {
+          if (document.fullscreenElement) document.exitFullscreen?.();
+          else host.requestFullscreen?.();
+        });
+        bar.append(zOut, zLabel, zIn, paperBtn, fsBtn);
+
+        const scroller = document.createElement('div');
+        scroller.style.cssText = 'overflow:auto;padding:12px;border-radius:14px;background:' + (currentSharedPaperTheme === 'light' ? 'rgba(226,232,240,.55)' : 'rgba(6,8,12,.58)') + ';display:flex;justify-content:center;backdrop-filter:blur(10px);';
+        const page = document.createElement('div');
+        const lw = Number(st.canvas.logicalWidth) > 0 ? Number(st.canvas.logicalWidth) : 1000;
+        const lh = Number(st.canvas.logicalHeight) > 0 ? Number(st.canvas.logicalHeight) : 1414;
+        const maxW = Math.min(880, Math.max(300, (editorCardEl.clientWidth || 760) - 64));
+        const pw = Math.round(maxW * currentSharedCanvasZoom);
+        const scale = pw / lw;
+        const ph = Math.ceil(lh * scale);
+        page.style.cssText = 'position:relative;flex:0 0 auto;width:' + pw + 'px;min-height:' + ph + 'px;border-radius:6px;background:' + (currentSharedPaperTheme === 'light' ? 'rgba(255,255,255,.88)' : 'rgba(8,10,14,.80)') + ';color:' + (currentSharedPaperTheme === 'light' ? '#111827' : '#F3F4F6') + ';box-shadow:0 6px 24px rgba(0,0,0,.28);overflow:hidden;backdrop-filter:blur(18px);';
+
+        if (st.noteMode === 'mixed') {
+          const textLayer = document.createElement('div');
+          textLayer.contentEditable = (allowDraw && st.mixedMode === 'text') ? 'true' : 'false';
+          textLayer.style.cssText = 'position:relative;z-index:1;min-height:' + ph + 'px;outline:0;padding:' + Math.max(12, Math.round(24 * scale)) + 'px;font-size:' + Math.max(11, 16 * scale) + 'px;line-height:1.55;';
+          textLayer.innerHTML = isStandalone ? (st.html || '') : hydrateShareAttachments(st.html);
+          textLayer.addEventListener('input', () => {
+            st.html = textLayer.innerHTML;
+            scheduleCanvasSync();
+          });
+          page.append(textLayer);
+        }
+
+        const c = document.createElement('canvas');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        c.width = Math.max(1, Math.round(pw * dpr));
+        c.height = Math.max(1, Math.round(ph * dpr));
+        const interactiveCanvas = allowDraw && (st.noteMode !== 'mixed' || st.mixedMode === 'draw');
+        c.style.cssText = 'position:absolute;inset:0;width:' + pw + 'px;height:' + ph + 'px;z-index:2;touch-action:none;pointer-events:' + (interactiveCanvas ? 'auto' : 'none') + ';cursor:' + (interactiveCanvas ? 'crosshair' : 'default') + ';';
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawCanvasStrokesOnCtx(ctx, st.canvas, pw, ph, scale);
+        }
+
+        if (interactiveCanvas && ctx) {
+          let drawing = false;
+          let curPts = [];
+          const toLogical = (ev) => {
+            const r = c.getBoundingClientRect();
+            return { x: Math.max(0, Math.min(lw, (ev.clientX - r.left) / scale)), y: Math.max(0, Math.min(lh, (ev.clientY - r.top) / scale)), pressure: ev.pressure || 0.5 };
+          };
+          c.addEventListener('pointerdown', (ev) => {
+            if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+            c.setPointerCapture?.(ev.pointerId);
+            drawing = true;
+            const pt = toLogical(ev);
+            if (st.tool === 'ERASER') {
+              const before = st.canvas.strokes.length;
+              st.undo.push(JSON.stringify(st.canvas));
+              st.canvas.strokes = (st.canvas.strokes || []).filter((s) => !(s.points || []).some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= 24));
+              if (st.canvas.strokes.length !== before) { drawCanvasStrokesOnCtx(ctx, st.canvas, pw, ph, scale); scheduleCanvasSync(); }
+              else st.undo.pop();
+              return;
+            }
+            curPts = [pt];
+          });
+          c.addEventListener('pointermove', (ev) => {
+            if (!drawing) return;
+            const pt = toLogical(ev);
+            if (st.tool === 'ERASER') {
+              const before = st.canvas.strokes.length;
+              st.canvas.strokes = (st.canvas.strokes || []).filter((s) => !(s.points || []).some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= 24));
+              if (st.canvas.strokes.length !== before) drawCanvasStrokesOnCtx(ctx, st.canvas, pw, ph, scale);
+              return;
+            }
+            const last = curPts[curPts.length - 1];
+            if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.5) {
+              curPts.push(pt);
+              const previewDoc = Object.assign({}, st.canvas, {
+                strokes: (st.canvas.strokes || []).concat([{
+                  id: 'live',
+                  tool: st.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN',
+                  penStyle: st.tool === 'HIGHLIGHTER' ? 'MARKER' : 'BALLPOINT',
+                  colorHex: st.tool === 'HIGHLIGHTER' ? st.hlColor : st.color,
+                  strokeWidth: st.tool === 'HIGHLIGHTER' ? st.hlWidth : st.width,
+                  opacity: st.tool === 'HIGHLIGHTER' ? 0.35 : 1,
+                  straight: false,
+                  points: curPts,
+                  zIndex: 99999
+                }])
+              });
+              drawCanvasStrokesOnCtx(ctx, previewDoc, pw, ph, scale);
+            }
+          });
+          const endDraw = () => {
+            if (!drawing) return;
+            drawing = false;
+            if (st.tool !== 'ERASER' && curPts.length) {
+              st.undo.push(JSON.stringify(st.canvas));
+              st.redo = [];
+              if (!Array.isArray(st.canvas.strokes)) st.canvas.strokes = [];
+              st.canvas.strokes.push({
+                id: 'web_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                tool: st.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN',
+                penStyle: st.tool === 'HIGHLIGHTER' ? 'MARKER' : 'BALLPOINT',
+                colorHex: st.tool === 'HIGHLIGHTER' ? st.hlColor : st.color,
+                strokeWidth: st.tool === 'HIGHLIGHTER' ? st.hlWidth : st.width,
+                opacity: st.tool === 'HIGHLIGHTER' ? 0.35 : 1,
+                straight: false,
+                points: curPts,
+                zIndex: st.canvas.strokes.length + 1
+              });
+              curPts = [];
+              drawCanvasStrokesOnCtx(ctx, st.canvas, pw, ph, scale);
+              scheduleCanvasSync();
+            } else if (st.tool === 'ERASER') {
+              scheduleCanvasSync();
+            }
+          };
+          c.addEventListener('pointerup', endDraw);
+          c.addEventListener('pointercancel', endDraw);
+        }
+
+        page.append(c);
+        scroller.append(page);
+        host.append(bar, scroller);
+      }
+
       function renderShare(data) {
         share = data;
-        canEdit = data.permission === 'edit';
         document.title = (data.title || 'Nota compartida') + ' · Arvel';
-        permBadgeEl.textContent = canEdit ? 'Edición en vivo' : 'Solo lectura';
+        applyEditableState();
         presencePillEl.hidden = false;
         copyBtnEl.hidden = false;
         stateCardEl.hidden = true;
         authGateEl.hidden = true;
         editorCardEl.hidden = false;
         titleEl.value = data.title || 'Sin título';
-        titleEl.readOnly = !canEdit;
-        contentEl.contentEditable = canEdit ? 'true' : 'false';
-        toolbarEl.hidden = !canEdit;
-        contentEl.innerHTML = data.content_format === 'html'
-          ? hydrateShareAttachments(data.content)
-          : '<p>' + String(data.content || '').replace(/\n/g, '</p><p>') + '</p>';
+        const decoded = decodeSharedCanvas(data.content, data.content_format);
+        if (decoded.noteMode !== 'text' && decoded.canvas) {
+          renderSharedCanvasPayload(decoded, { resetState: true });
+        } else {
+          const oldHost = byId('shared-canvas-host');
+          if (oldHost) oldHost.hidden = true;
+          contentEl.hidden = false;
+          const initialHtml = data.content_format === 'html'
+            ? hydrateShareAttachments(data.content)
+            : '<p>' + String(data.content || '').replace(/\n/g, '</p><p>') + '</p>';
+          contentEl.innerHTML = initialHtml;
+        }
+        lastAppliedRemoteTitle = titleEl.value;
+        lastAppliedRemoteContent = data.content || '';
       }
 
       function updateFontSize(delta) {
@@ -293,6 +696,7 @@
       });
 
       async function saveToServer() {
+        saveTimer = null;
         if (!canEdit || !share) return;
         syncStatusEl.textContent = 'Guardando…';
         try {
@@ -303,6 +707,7 @@
           });
           const payload = await res.json();
           if (!res.ok) throw new Error(payload.error || 'Error guardando');
+          isDirtyLocal = false;
           syncStatusEl.textContent = 'Sincronizado en tiempo real';
         } catch (err) {
           syncStatusEl.textContent = err.message || 'Sin conexión';
@@ -311,10 +716,25 @@
 
       function onLocalEdit() {
         if (applyingRemote || !canEdit || !share) return;
-        sendRealtimeBroadcast({ type: 'note_patch', clientId, title: titleEl.value, content: contentEl.innerHTML });
+        lastLocalEditAt = Date.now();
+        isDirtyLocal = true;
+        pendingRemotePatch = null;
+        sendRealtimeBroadcast({ type: 'note_patch', clientId, title: titleEl.value, content: contentEl.innerHTML, updatedAt: lastLocalEditAt });
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveToServer, 450);
       }
+
+      contentEl.addEventListener('compositionstart', () => { isComposing = true; });
+      contentEl.addEventListener('compositionend', () => {
+        isComposing = false;
+        if (pendingRemotePatch && Date.now() - lastLocalEditAt > 600) {
+          const p = pendingRemotePatch;
+          pendingRemotePatch = null;
+          applyRemotePatch(p.title, p.content);
+        } else {
+          pendingRemotePatch = null;
+        }
+      });
 
       titleEl.addEventListener('input', onLocalEdit);
       contentEl.addEventListener('input', onLocalEdit);
@@ -378,12 +798,20 @@
             }
           }
           if (typeof nextContent === 'string') {
-            const hydrated = hydrateShareAttachments(nextContent);
-            if (contentEl.innerHTML !== hydrated) {
-              const focused = document.activeElement === contentEl || contentEl.contains(document.activeElement);
-              const caret = focused ? getCaretOffsets(contentEl) : null;
-              contentEl.innerHTML = hydrated;
-              if (focused && caret) restoreCaretOffsets(contentEl, caret);
+            const decodedRemote = decodeSharedCanvas(nextContent, share?.content_format);
+            if (decodedRemote.noteMode !== 'text' && decodedRemote.canvas) {
+              renderSharedCanvasPayload(decodedRemote);
+            } else {
+              const oldHost = byId('shared-canvas-host');
+              if (oldHost) oldHost.hidden = true;
+              contentEl.hidden = false;
+              const hydrated = hydrateShareAttachments(nextContent);
+              if (contentEl.innerHTML !== hydrated) {
+                const focused = document.activeElement === contentEl || contentEl.contains(document.activeElement);
+                const caret = focused ? getCaretOffsets(contentEl) : null;
+                contentEl.innerHTML = hydrated;
+                if (focused && caret) restoreCaretOffsets(contentEl, caret);
+              }
             }
           }
         } finally {
@@ -451,23 +879,38 @@
           } else if (msg.event === 'broadcast' && (msg.payload?.event === 'note_patch' || msg.payload?.payload?.type === 'note_patch')) {
             const patch = msg.payload?.payload || msg.payload;
             if (!patch || patch.clientId === clientId) return;
-            applyRemotePatch(patch.title, patch.content);
+            clearTimeout(saveTimer);
+            saveTimer = null;
+            isDirtyLocal = false;
+            lastAppliedRemoteTitle = typeof patch.title === 'string' ? patch.title : lastAppliedRemoteTitle;
+            lastAppliedRemoteContent = typeof patch.content === 'string' ? patch.content : lastAppliedRemoteContent;
+            if (isComposing) {
+              pendingRemotePatch = { title: patch.title, content: patch.content };
+            } else {
+              applyRemotePatch(patch.title, patch.content);
+            }
             syncStatusEl.textContent = 'Actualizado en vivo';
           } else if (msg.event === 'postgres_changes') {
             const rec = msg.payload?.data?.record;
             if (!rec) return;
             if (rec.is_blocked) {
+              share.is_blocked = true;
               showState('Acceso bloqueado', 'Enlace bloqueado', 'El autor bloqueó temporalmente el acceso a esta nota compartida.', true);
               ws?.close();
               return;
             }
-            canEdit = rec.permission === 'edit';
-            permBadgeEl.textContent = canEdit ? 'Edición en vivo' : 'Solo lectura';
-            titleEl.readOnly = !canEdit;
-            contentEl.contentEditable = canEdit ? 'true' : 'false';
-            toolbarEl.hidden = !canEdit;
-            if (rec.last_editor_id !== clientId) {
-              applyRemotePatch(rec.title, rec.content);
+            share.permission = rec.permission;
+            applyEditableState();
+            const isRecentLocalTyping = isDirtyLocal || Boolean(saveTimer) || (Date.now() - lastLocalEditAt < 2000);
+            const alreadyApplied = rec.content === lastAppliedRemoteContent && rec.title === lastAppliedRemoteTitle;
+            if (rec.last_editor_id !== clientId && !isRecentLocalTyping && !alreadyApplied) {
+              lastAppliedRemoteTitle = rec.title;
+              lastAppliedRemoteContent = rec.content;
+              if (isComposing) {
+                pendingRemotePatch = { title: rec.title, content: rec.content };
+              } else {
+                applyRemotePatch(rec.title, rec.content);
+              }
               syncStatusEl.textContent = 'Actualizado en vivo';
             }
           }
@@ -554,8 +997,32 @@
       });
 
       async function loadInitialShare() {
+        const modeParam = String(params.get('mode') || '').toLowerCase();
+        if (!token && (modeParam === 'handwriting' || modeParam === 'mixed')) {
+          document.title = 'Nota a mano · Arvel Web';
+          permBadgeEl.textContent = 'Modo web libre';
+          syncStatusEl.textContent = 'Sin necesidad de instalar Arvel';
+          stateCardEl.hidden = true;
+          authGateEl.hidden = true;
+          editorCardEl.hidden = false;
+          titleEl.value = 'Nota a mano';
+          titleEl.readOnly = false;
+          renderSharedCanvasPayload({
+            noteMode: modeParam === 'mixed' ? 'mixed' : 'handwriting',
+            html: '',
+            backgroundColor: '#000000',
+            canvas: { schemaVersion: 1, logicalWidth: 1000, logicalHeight: 1414, pageFormat: 'INFINITE', pageTemplate: 'LINED', strokes: [], textBoxes: [], images: [], formulas: [] }
+          }, { standalone: true, resetState: true });
+          return;
+        }
         if (!token) {
-          showState('Arvel Notas', 'Enlace incompleto', 'Falta el token de la nota compartida en la URL.', true);
+          showState('Arvel Notas', 'Vista web de Arvel', 'Abre un enlace compartido o inicia una nota a mano directamente en la web sin instalar Arvel.', true);
+          const btn = document.createElement('a');
+          btn.className = 'btn btn-primary';
+          btn.href = '?mode=handwriting';
+          btn.textContent = 'Abrir nota a mano en web';
+          btn.style.marginTop = '14px';
+          stateCardEl.append(btn);
           return;
         }
         const res = await fetch(SHARE_API_BASE + '?token=' + encodeURIComponent(token) + '&action=get', {
@@ -588,13 +1055,3 @@
   </script>
 </body>
 </html>
-
-<a id="open-in-arvel" style="display:none" href="#">Abrir en Arvel</a>
-<script>
-  const token = new URLSearchParams(location.search).get('token');
-  const openBtn = document.getElementById('open-in-arvel');
-  if (token && /Android/i.test(navigator.userAgent)) {
-    openBtn.href = `arvel://share?token=${encodeURIComponent(token)}`;
-    openBtn.style.display = 'inline-flex';
-  }
-</script>
